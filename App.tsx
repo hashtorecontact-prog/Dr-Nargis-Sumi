@@ -19,11 +19,26 @@ import {
   Bell,
   MessageCircle,
   ArrowUp,
-  Globe
+  Globe,
+  CheckCircle2,
+  ShieldCheck,
+  ExternalLink
 } from 'lucide-react';
+import {
+  View,
+  Lang,
+  ROUTE_PATHS,
+  LAST_UPDATED_DATE,
+  pathToView,
+  syncDocumentHead,
+} from './seo';
+import {
+  SERVICE_PILLARS,
+  ServiceSlugView,
+  VERIFIED_CREDENTIALS,
+} from './serviceDetails';
 
 // --- Types ---
-type View = 'home' | 'about' | 'services' | 'experience' | 'blog' | 'contact';
 
 // --- Translation Dictionary ---
 const translations = {
@@ -354,16 +369,53 @@ const YOUTUBE_VIDEOS = [
 
 // --- Components ---
 
+const Breadcrumbs = ({
+  items,
+  onNavigate,
+}: {
+  items: { label: string; view: Exclude<View, 'not-found'> }[];
+  onNavigate: (v: Exclude<View, 'not-found'>) => void;
+}) => (
+  <nav aria-label="Breadcrumb" className="mb-6">
+    <ol className="flex flex-wrap items-center gap-2 text-xs md:text-sm font-semibold text-slate-500">
+      {items.map((item, idx) => {
+        const isLast = idx === items.length - 1;
+        return (
+          <li key={item.view} className="flex items-center gap-2">
+            {idx > 0 && <ChevronRight size={14} className="text-slate-400" aria-hidden="true" />}
+            {isLast ? (
+              <span className="text-pink-600" aria-current="page">
+                {item.label}
+              </span>
+            ) : (
+              <a
+                href={ROUTE_PATHS[item.view]}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigate(item.view);
+                }}
+                className="hover:text-pink-600 transition-colors"
+              >
+                {item.label}
+              </a>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  </nav>
+);
+
 const Navbar = ({ 
   lang, 
   setLang, 
   currentView, 
   setView 
 }: { 
-  lang: 'bn' | 'en', 
-  setLang: (l: 'bn' | 'en') => void, 
+  lang: Lang, 
+  setLang: (l: Lang) => void, 
   currentView: View, 
-  setView: (v: View) => void 
+  setView: (v: Exclude<View, 'not-found'>) => void 
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
@@ -380,7 +432,7 @@ const Navbar = ({
     else document.body.style.overflow = 'unset';
   }, [isOpen]);
 
-  const menuItems: { name: string, id: View }[] = [
+  const menuItems: { name: string, id: Exclude<View, 'not-found'> }[] = [
     { name: t.navAbout, id: 'about' },
     { name: t.navServices, id: 'services' },
     { name: t.navExperience, id: 'experience' },
@@ -388,103 +440,114 @@ const Navbar = ({
     { name: t.navContact, id: 'contact' },
   ];
 
-  const handleNav = (v: View) => {
+  const handleNav = (v: Exclude<View, 'not-found'>) => {
     setView(v);
     setIsOpen(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const isMenuItemActive = (id: Exclude<View, 'not-found'>) => {
+    if (id === 'services' && currentView.startsWith('services')) return true;
+    return currentView === id;
   };
 
   return (
-    <>
-      <nav className={`fixed w-full z-[100] transition-all duration-500 ${isScrolled || currentView !== 'home' ? 'bg-white shadow-md py-3' : 'bg-transparent py-6'}`}>
+    <header>
+      <nav aria-label="Primary Navigation" className={`fixed w-full z-[100] transition-all duration-500 ${isScrolled || currentView !== 'home' ? 'bg-white shadow-md py-3' : 'bg-transparent py-6'}`}>
         <div className="container mx-auto px-4 md:px-8 flex justify-between items-center">
-          <button 
-            onClick={() => handleNav('home')} 
+          <a 
+            href={ROUTE_PATHS.home}
+            onClick={(e) => { e.preventDefault(); handleNav('home'); }} 
             className="flex flex-col group cursor-pointer text-left"
           >
             <span className={`text-pink-600 font-bold tracking-tight transition-all group-hover:scale-105 ${lang === 'en' ? 'text-[17px] md:text-2xl' : 'text-xl md:text-2xl'}`}>{t.doctorName}</span>
-            <span className={`text-[10px] uppercase tracking-widest text-slate-500 hidden md:block transition-opacity opacity-80`}>Gynecology & Infertility Specialist</span>
-          </button>
+            <span className="text-[10px] uppercase tracking-widest text-slate-500 hidden md:block transition-opacity opacity-80">Gynecology &amp; Infertility Specialist</span>
+          </a>
 
           <div className="flex items-center space-x-4 md:space-x-8">
             <div className="hidden lg:flex items-center space-x-8">
               {menuItems.map((item) => (
-                <button 
-                  key={item.id} 
-                  onClick={() => handleNav(item.id)}
-                  className={`transition-all font-semibold relative after:content-[''] after:absolute after:bottom-[-4px] after:left-0 after:w-0 after:h-0.5 after:bg-pink-500 after:transition-all hover:after:w-full ${currentView === item.id ? 'text-pink-600 after:w-full' : 'text-slate-600 hover:text-pink-600'}`}
+                <a 
+                  key={item.id}
+                  href={ROUTE_PATHS[item.id]}
+                  onClick={(e) => { e.preventDefault(); handleNav(item.id); }}
+                  className={`transition-all font-semibold relative after:content-[''] after:absolute after:bottom-[-4px] after:left-0 after:w-0 after:h-0.5 after:bg-pink-500 after:transition-all hover:after:w-full ${isMenuItemActive(item.id) ? 'text-pink-600 after:w-full' : 'text-slate-600 hover:text-pink-600'}`}
                 >
                   {item.name}
-                </button>
+                </a>
               ))}
             </div>
 
             <button 
+              type="button"
               onClick={() => setLang(lang === 'bn' ? 'en' : 'bn')}
               className="flex items-center bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-full transition-all border border-slate-200 group"
               title="Switch Language"
+              aria-label={lang === 'bn' ? 'Switch language to English' : 'বাংলা ভাষায় পরিবর্তন করুন'}
             >
-              <Globe size={16} className="mr-1.5 text-pink-500 group-hover:rotate-12 transition-transform" />
+              <Globe size={16} className="mr-1.5 text-pink-500 group-hover:rotate-12 transition-transform" aria-hidden="true" />
               <span className="text-xs font-bold uppercase tracking-wider">{lang === 'bn' ? 'EN' : 'BN'}</span>
             </button>
 
-            <button 
-              onClick={() => handleNav('contact')}
+            <a 
+              href={ROUTE_PATHS.contact}
+              onClick={(e) => { e.preventDefault(); handleNav('contact'); }}
               className="hidden sm:block bg-pink-500 hover:bg-pink-600 text-white px-6 py-2.5 rounded-full shadow-lg shadow-pink-200 transition-all transform hover:scale-105 active:scale-95 font-bold text-sm"
             >
               {t.btnSerial}
-            </button>
+            </a>
 
-            <button className="lg:hidden p-2 text-slate-800 hover:bg-slate-100 rounded-xl transition-colors" onClick={() => setIsOpen(true)}>
-              <Menu size={28} />
+            <button type="button" aria-label="Open navigation menu" className="lg:hidden p-2 text-slate-800 hover:bg-slate-100 rounded-xl transition-colors" onClick={() => setIsOpen(true)}>
+              <Menu size={28} aria-hidden="true" />
             </button>
           </div>
         </div>
       </nav>
 
       {/* Mobile Menu Overlay */}
-      <div className={`fixed inset-0 z-[110] bg-white transition-all duration-500 ease-in-out transform ${isOpen ? 'translate-x-0 opacity-100' : 'translate-x-full opacity-0'}`}>
+      <div className={`fixed inset-0 z-[110] bg-white transition-all duration-500 ease-in-out transform ${isOpen ? 'translate-x-0 opacity-100' : 'translate-x-full opacity-0 pointer-events-none'}`}>
         <div className="flex flex-col h-full p-6">
           <div className="flex justify-between items-center mb-12">
-            <button onClick={() => handleNav('home')} className={`text-pink-600 font-bold text-left ${lang === 'en' ? 'text-xl' : 'text-2xl'}`}>{t.doctorName}</button>
-            <button className="p-2 text-slate-800 hover:bg-slate-100 rounded-xl transition-colors" onClick={() => setIsOpen(false)}>
-              <X size={32} />
+            <a href={ROUTE_PATHS.home} onClick={(e) => { e.preventDefault(); handleNav('home'); }} className={`text-pink-600 font-bold text-left ${lang === 'en' ? 'text-xl' : 'text-2xl'}`}>{t.doctorName}</a>
+            <button type="button" aria-label="Close navigation menu" className="p-2 text-slate-800 hover:bg-slate-100 rounded-xl transition-colors" onClick={() => setIsOpen(false)}>
+              <X size={32} aria-hidden="true" />
             </button>
           </div>
           <div className="flex flex-col space-y-6">
             {menuItems.map((item) => (
-              <button 
-                key={item.id} 
-                onClick={() => handleNav(item.id)} 
-                className={`text-3xl font-bold py-2 border-b border-slate-50 flex justify-between items-center text-left ${currentView === item.id ? 'text-pink-600' : 'text-slate-800'}`}
+              <a 
+                key={item.id}
+                href={ROUTE_PATHS[item.id]}
+                onClick={(e) => { e.preventDefault(); handleNav(item.id); }} 
+                className={`text-3xl font-bold py-2 border-b border-slate-50 flex justify-between items-center text-left ${isMenuItemActive(item.id) ? 'text-pink-600' : 'text-slate-800'}`}
               >
                 {item.name}
-                <ChevronRight size={24} className="text-pink-500" />
-              </button>
+                <ChevronRight size={24} className="text-pink-500" aria-hidden="true" />
+              </a>
             ))}
           </div>
           <div className="mt-auto pb-10 space-y-6">
             <div className="flex justify-center">
-              <button onClick={() => { setLang(lang === 'bn' ? 'en' : 'bn'); setIsOpen(false); }} className="flex items-center space-x-2 bg-slate-100 px-6 py-3 rounded-2xl font-bold text-slate-700">
-                <Globe size={20} className="text-pink-500" />
+              <button type="button" onClick={() => { setLang(lang === 'bn' ? 'en' : 'bn'); setIsOpen(false); }} className="flex items-center space-x-2 bg-slate-100 px-6 py-3 rounded-2xl font-bold text-slate-700">
+                <Globe size={20} className="text-pink-500" aria-hidden="true" />
                 <span>{lang === 'bn' ? 'Switch to English' : 'বাংলায় দেখুন'}</span>
               </button>
             </div>
           </div>
         </div>
       </div>
-    </>
+    </header>
   );
 };
 
-const Hero = ({ lang, setView }: { lang: 'bn' | 'en', setView: (v: View) => void }) => {
+const Hero = ({ lang, setView }: { lang: Lang, setView: (v: Exclude<View, 'not-found'>) => void }) => {
   const t = translations[lang];
+  const doctorAlt = `${t.doctorName} — ${t.designation}, Dhaka, Bangladesh`;
   return (
     <section className="pt-32 pb-20 md:pt-48 md:pb-32 bg-medical-pastel animate-in fade-in duration-700">
       <div className="container mx-auto px-4 md:px-8 flex flex-col lg:flex-row items-center">
         <div className="lg:w-1/2 text-center lg:text-left mb-12 lg:mb-0">
           <div className="inline-flex items-center px-4 py-1.5 rounded-full bg-pink-100 text-pink-700 text-sm font-semibold mb-6 animate-pulse">
-            <Heart size={16} className="mr-2 fill-pink-500" /> {t.heroBadge}
+            <Heart size={16} className="mr-2 fill-pink-500" aria-hidden="true" /> {t.heroBadge}
           </div>
           <h1 className="text-4xl md:text-6xl font-extrabold text-slate-900 leading-tight mb-4 tracking-tight">
             {t.doctorName}
@@ -496,10 +559,10 @@ const Hero = ({ lang, setView }: { lang: 'bn' | 'en', setView: (v: View) => void
           {/* Mobile Image - Shown only on mobile, hidden on desktop */}
           <div className="lg:hidden mb-12 relative">
             <div className="w-64 h-64 sm:w-80 sm:h-80 mx-auto bg-gradient-to-tr from-pink-200 to-indigo-100 rounded-[60px] overflow-hidden rotate-2 shadow-2xl border-[10px] border-white">
-               <img src="https://lh3.googleusercontent.com/d/1i6DS1UX5sgBDa0YpKLnwQwNfG9eeA_Ze" alt={t.doctorName} className="w-full h-full object-cover -rotate-2" />
+               <img src="https://lh3.googleusercontent.com/d/1i6DS1UX5sgBDa0YpKLnwQwNfG9eeA_Ze" alt={doctorAlt} width={320} height={320} fetchPriority="high" loading="eager" decoding="async" className="w-full h-full object-cover -rotate-2" />
             </div>
             <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 bg-white/90 backdrop-blur-md p-4 rounded-2xl shadow-xl border border-white/50 flex items-center space-x-3">
-               <div className="bg-pink-100 p-2 rounded-xl text-pink-600"><Users size={20} /></div>
+               <div className="bg-pink-100 p-2 rounded-xl text-pink-600"><Users size={20} aria-hidden="true" /></div>
                <div>
                  <p className="text-xl font-black text-slate-900 leading-none">10k+</p>
                  <p className="text-[10px] font-bold text-slate-500 uppercase tracking-tighter">{t.statPatients}</p>
@@ -511,24 +574,25 @@ const Hero = ({ lang, setView }: { lang: 'bn' | 'en', setView: (v: View) => void
             {t.heroQuote}
           </p>
           <div className="flex flex-col sm:flex-row justify-center lg:justify-start gap-4">
-            <button 
-              onClick={() => { setView('contact'); window.scrollTo(0, 0); }}
+            <a 
+              href={ROUTE_PATHS.contact}
+              onClick={(e) => { e.preventDefault(); setView('contact'); }}
               className="flex items-center justify-center bg-pink-500 text-white px-10 py-4 rounded-2xl shadow-2xl shadow-pink-200 hover:bg-pink-600 transition-all font-bold text-lg hover:-translate-y-1"
             >
-              <Calendar size={22} className="mr-2" /> {t.btnSerial}
-            </button>
+              <Calendar size={22} className="mr-2" aria-hidden="true" /> {t.btnSerial}
+            </a>
             <a href="tel:01893245288" className="flex items-center justify-center bg-white border-2 border-slate-100 text-slate-700 px-10 py-4 rounded-2xl hover:border-pink-200 transition-all font-bold text-lg hover:-translate-y-1">
-              <Phone size={22} className="mr-2" /> {lang === 'bn' ? 'কল করুন' : 'Call Now'}
+              <Phone size={22} className="mr-2" aria-hidden="true" /> {lang === 'bn' ? 'কল করুন' : 'Call Now'}
             </a>
           </div>
         </div>
         <div className="hidden lg:block lg:w-1/2 relative">
           <div className="w-64 h-64 md:w-[480px] md:h-[480px] mx-auto bg-gradient-to-tr from-pink-200 to-indigo-100 rounded-[80px] overflow-hidden rotate-2 hover:rotate-0 transition-all duration-700 shadow-2xl border-[12px] border-white">
-             <img src="https://lh3.googleusercontent.com/d/1i6DS1UX5sgBDa0YpKLnwQwNfG9eeA_Ze" alt={t.doctorName} className="w-full h-full object-cover -rotate-2 hover:rotate-0 transition-all duration-700" />
+             <img src="https://lh3.googleusercontent.com/d/1i6DS1UX5sgBDa0YpKLnwQwNfG9eeA_Ze" alt={doctorAlt} width={480} height={480} fetchPriority="high" loading="eager" decoding="async" className="w-full h-full object-cover -rotate-2 hover:rotate-0 transition-all duration-700" />
           </div>
           <div className="absolute -bottom-8 -left-4 md:-left-12 bg-white/90 backdrop-blur-md p-6 rounded-3xl shadow-2xl border border-white/50 animate-bounce duration-[3000ms]">
              <div className="flex items-center space-x-4">
-               <div className="bg-pink-100 p-3 rounded-2xl text-pink-600"><Users size={28} /></div>
+               <div className="bg-pink-100 p-3 rounded-2xl text-pink-600"><Users size={28} aria-hidden="true" /></div>
                <div>
                  <p className="text-2xl font-black text-slate-900 leading-none">10k+</p>
                  <p className="text-xs font-bold text-slate-500 mt-1 uppercase tracking-tighter">{t.statPatients}</p>
@@ -541,12 +605,12 @@ const Hero = ({ lang, setView }: { lang: 'bn' | 'en', setView: (v: View) => void
   );
 };
 
-const Features = ({ lang }: { lang: 'bn' | 'en' }) => {
+const Features = ({ lang }: { lang: Lang }) => {
   const t = translations[lang];
   const feats = [
-    { title: t.feat1Title, desc: t.feat1Desc, icon: <Stethoscope />, color: 'bg-pink-50 text-pink-600' },
-    { title: t.feat2Title, desc: t.feat2Desc, icon: <Award />, color: 'bg-indigo-50 text-indigo-600' },
-    { title: t.feat3Title, desc: t.feat3Desc, icon: <Heart />, color: 'bg-rose-50 text-rose-600' },
+    { title: t.feat1Title, desc: t.feat1Desc, icon: <Stethoscope aria-hidden="true" />, color: 'bg-pink-50 text-pink-600' },
+    { title: t.feat2Title, desc: t.feat2Desc, icon: <Award aria-hidden="true" />, color: 'bg-indigo-50 text-indigo-600' },
+    { title: t.feat3Title, desc: t.feat3Desc, icon: <Heart aria-hidden="true" />, color: 'bg-rose-50 text-rose-600' },
   ];
   return (
     <section className="py-12 -mt-16 relative z-10 animate-in slide-in-from-bottom-10 duration-1000">
@@ -565,33 +629,190 @@ const Features = ({ lang }: { lang: 'bn' | 'en' }) => {
   );
 };
 
-const AboutView = ({ lang }: { lang: 'bn' | 'en' }) => {
+const AboutView = ({ lang, setView }: { lang: Lang, setView: (v: Exclude<View, 'not-found'>) => void }) => {
   const t = translations[lang];
+  const credentials = VERIFIED_CREDENTIALS[lang];
   return (
     <section className="py-32 bg-white min-h-[70vh] animate-in fade-in duration-700">
       <div className="container mx-auto px-4 md:px-8">
-        <div className="flex flex-col lg:flex-row items-center gap-16">
+        <Breadcrumbs
+          items={[
+            { label: lang === 'bn' ? 'হোম' : 'Home', view: 'home' },
+            { label: t.navAbout, view: 'about' },
+          ]}
+          onNavigate={setView}
+        />
+        <article className="flex flex-col lg:flex-row items-center gap-16">
           <div className="lg:w-1/2 order-2 lg:order-1">
-            <h2 className="text-3xl md:text-5xl font-bold mb-8 leading-tight">{t.aboutTitle}</h2>
+            <h1 className="text-3xl md:text-5xl font-bold mb-8 leading-tight text-slate-900">{t.aboutTitle}</h1>
             <p className="text-lg text-slate-600 mb-6 leading-relaxed">{t.aboutPara1}</p>
             <p className="text-lg text-slate-600 mb-6 leading-relaxed">{t.aboutPara2}</p>
             <p className="text-lg text-slate-600 mb-8 leading-relaxed">{t.aboutPara3}</p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-10">
               <div className="flex items-center space-x-4 p-5 bg-slate-50 rounded-3xl border border-slate-100">
-                <div className="bg-pink-100 p-2 rounded-lg text-pink-600"><BookOpen size={20} /></div>
+                <div className="bg-pink-100 p-2 rounded-lg text-pink-600"><BookOpen size={20} aria-hidden="true" /></div>
                 <span className="font-bold text-slate-700">{t.role}</span>
               </div>
               <div className="flex items-center space-x-4 p-5 bg-slate-50 rounded-3xl border border-slate-100">
-                <div className="bg-indigo-100 p-2 rounded-lg text-indigo-600"><Stethoscope size={20} /></div>
+                <div className="bg-indigo-100 p-2 rounded-lg text-indigo-600"><Stethoscope size={20} aria-hidden="true" /></div>
                 <span className="font-bold text-slate-700">{lang === 'bn' ? 'ল্যাপারোস্কোপিক সার্জন' : 'Laparoscopic Surgeon'}</span>
               </div>
+            </div>
+
+            <div className="bg-slate-50 p-6 md:p-8 rounded-3xl border border-slate-100 mb-8">
+              <h2 className="text-xl md:text-2xl font-bold text-slate-900 mb-4 flex items-center gap-2">
+                <ShieldCheck className="text-pink-600 shrink-0" size={24} aria-hidden="true" />
+                <span>{lang === 'bn' ? 'স্বীকৃত শিক্ষাগত যোগ্যতা ও প্রশিক্ষণ' : 'Verified Academic Qualifications & Fellowships'}</span>
+              </h2>
+              <ul className="space-y-3 text-slate-600 font-medium">
+                {credentials.map((cred, idx) => (
+                  <li key={idx} className="flex items-start gap-3">
+                    <CheckCircle2 size={18} className="text-pink-500 mt-1 shrink-0" aria-hidden="true" />
+                    <span>{cred}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-slate-500 mt-5 pt-4 border-t border-slate-200">
+                {lang === 'bn'
+                  ? `কর্মস্থল: ${t.workplace} | হালনাগাদ: ${LAST_UPDATED_DATE}`
+                  : `Institutional Affiliation: ${t.workplace} | Profile updated: ${LAST_UPDATED_DATE}`}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-4">
+              <a
+                href={ROUTE_PATHS.services}
+                onClick={(e) => { e.preventDefault(); setView('services'); }}
+                className="bg-pink-500 text-white px-6 py-3 rounded-xl font-bold hover:bg-pink-600 transition-all inline-flex items-center"
+              >
+                {t.viewAllServices} <ChevronRight size={18} className="ml-1" aria-hidden="true" />
+              </a>
+              <a
+                href={ROUTE_PATHS.contact}
+                onClick={(e) => { e.preventDefault(); setView('contact'); }}
+                className="bg-white border-2 border-slate-200 text-slate-700 px-6 py-3 rounded-xl font-bold hover:border-pink-300 hover:text-pink-600 transition-all inline-flex items-center"
+              >
+                {t.btnSerial}
+              </a>
             </div>
           </div>
           <div className="lg:w-1/2 order-1 lg:order-2 flex justify-center">
             <div className="relative p-4 max-w-md w-full">
               <div className="absolute -inset-2 bg-gradient-to-r from-pink-500 to-indigo-500 rounded-[50px] blur-xl opacity-20 animate-pulse"></div>
-              <img src="https://lh3.googleusercontent.com/d/1gKla6msXcqiYFjEABIvK0S2ZpCVKvHmR" alt="Dr. Nargis Sultana Sumi" className="relative rounded-[45px] shadow-2xl border-[10px] border-white w-full aspect-[3/4] object-cover" />
+              <img
+                src="https://lh3.googleusercontent.com/d/1gKla6msXcqiYFjEABIvK0S2ZpCVKvHmR"
+                alt={`${t.doctorName} — ${t.role}, ${t.workplace}`}
+                width={420}
+                height={560}
+                loading="eager"
+                decoding="async"
+                className="relative rounded-[45px] shadow-2xl border-[10px] border-white w-full aspect-[3/4] object-cover"
+              />
             </div>
+          </div>
+        </article>
+      </div>
+    </section>
+  );
+};
+
+const ServicesView = ({ lang, setView }: { lang: Lang, setView: (v: Exclude<View, 'not-found'>) => void }) => {
+  const t = translations[lang];
+  const serviceList: { name: string; desc: string; detailView: ServiceSlugView }[] = [
+    { name: t.service1, desc: t.service1D, detailView: 'services-gynecology' },
+    { name: t.service2, desc: t.service2D, detailView: 'services-gynecology' },
+    { name: t.service3, desc: t.service3D, detailView: 'services-obstetrics' },
+    { name: lang === 'bn' ? 'PCOS ও হরমোন সমস্যা' : 'PCOS & Hormonal Care', desc: lang === 'bn' ? 'হরমোনের ভারসাম্যহীনতা প্রতিকার।' : 'Treatment for hormonal imbalances.', detailView: 'services-gynecology' },
+    { name: lang === 'bn' ? 'মাসিকজনিত সমস্যা' : 'Menstrual Disorders', desc: lang === 'bn' ? 'অনিয়মিত মাসিকের দীর্ঘমেয়াদী চিকিৎসা।' : 'Long-term care for menstrual irregularities.', detailView: 'services-gynecology' },
+    { name: lang === 'bn' ? 'ল্যাপারোস্কোপিক সার্জারি' : 'Laparoscopic Surgery', desc: lang === 'bn' ? 'অত্যাধুনিক প্রযুক্তিতে রক্তপাতহীন অপারেশন।' : 'Minimally invasive keyhole surgery.', detailView: 'services-laparoscopy' },
+  ];
+
+  const categoryPillars: { view: ServiceSlugView; title: string; subtitle: string }[] = [
+    {
+      view: 'services-gynecology',
+      title: lang === 'bn' ? 'স্ত্রীরোগ ও বন্ধ্যাত্ব বিভাগ' : 'Gynecology & Infertility',
+      subtitle: lang === 'bn' ? 'PCOS, ফাইব্রয়েড, সিস্ট, এন্ডোমেট্রিওসিস ও বন্ধ্যাত্ব পরামর্শ' : 'PCOS, uterine fibroids, ovarian cysts, endometriosis & fertility care',
+    },
+    {
+      view: 'services-obstetrics',
+      title: lang === 'bn' ? 'প্রসূতি ও গর্ভকালীন সেবা' : 'Obstetrics & Pregnancy Care',
+      subtitle: lang === 'bn' ? 'অ্যান্টিনেটাল চেকআপ, ঝুঁকিপূর্ণ গর্ভাবস্থা ও প্রসব-পরবর্তী যত্ন' : 'Antenatal care, high-risk pregnancy, delivery planning & postnatal care',
+    },
+    {
+      view: 'services-laparoscopy',
+      title: lang === 'bn' ? 'ল্যাপারোস্কোপিক সার্জারি' : 'Laparoscopic Surgery',
+      subtitle: lang === 'bn' ? 'মিনিম্যালি ইনভেসিভ গাইনি ল্যাপারোস্কোপি ও হিসটেরোস্কোপি' : 'Minimally invasive laparoscopic & hysteroscopic gynecological procedures',
+    },
+  ];
+
+  return (
+    <section className="py-32 bg-slate-50 min-h-[70vh] animate-in fade-in duration-700">
+      <div className="container mx-auto px-4 md:px-8 text-center">
+        <Breadcrumbs
+          items={[
+            { label: lang === 'bn' ? 'হোম' : 'Home', view: 'home' },
+            { label: t.navServices, view: 'services' },
+          ]}
+          onNavigate={setView}
+        />
+        <div className="max-w-3xl mx-auto mb-16">
+          <h1 className="text-3xl md:text-5xl font-extrabold mb-6 text-slate-900">{t.serviceTitle}</h1>
+          <p className="text-lg text-slate-500 font-medium">{t.serviceDesc}</p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+          {serviceList.map((s, i) => (
+            <div key={i} className="bg-white p-12 rounded-[50px] shadow-sm border border-slate-100 transition-all hover:shadow-2xl hover:shadow-pink-100 hover:-translate-y-2 group text-left">
+              <div className="bg-pink-50 w-20 h-20 rounded-[28px] flex items-center justify-center text-pink-500 mb-8 group-hover:bg-pink-500 group-hover:text-white transition-all duration-500 transform group-hover:rotate-6">
+                <Stethoscope size={36} aria-hidden="true" />
+              </div>
+              <h2 className="text-2xl font-bold mb-4 group-hover:text-pink-600 transition-colors">{s.name}</h2>
+              <p className="text-slate-500 mb-8 leading-relaxed font-medium">{s.desc}</p>
+              <div className="flex flex-col sm:flex-row gap-3">
+                <a 
+                  href={ROUTE_PATHS.contact}
+                  onClick={(e) => { e.preventDefault(); setView('contact'); }}
+                  className="flex-1 flex items-center justify-center bg-pink-500 text-white px-4 py-2.5 rounded-xl text-sm font-bold hover:bg-pink-600 transition-all shadow-md shadow-pink-100"
+                >
+                  {t.serviceConsultLink}
+                </a>
+                <a 
+                  href={ROUTE_PATHS[s.detailView]}
+                  onClick={(e) => { e.preventDefault(); setView(s.detailView); }}
+                  className="flex-1 flex items-center justify-center bg-white border-2 border-slate-100 text-slate-600 px-4 py-2.5 rounded-xl text-sm font-bold hover:border-pink-200 hover:text-pink-600 transition-all"
+                >
+                  {t.serviceBlogLink}
+                </a>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Dedicated Specialty Care Guides (Internal Links for Patient Discovery & SEO) */}
+        <div className="mt-20 text-left bg-white p-8 md:p-12 rounded-[40px] border border-slate-100 shadow-sm">
+          <h2 className="text-2xl md:text-3xl font-bold text-slate-900 mb-3">
+            {lang === 'bn' ? 'বিভাগভিত্তিক বিস্তারিত চিকিৎসা নির্দেশিকা' : 'Detailed Specialty Care Guides'}
+          </h2>
+          <p className="text-slate-500 mb-8 font-medium">
+            {lang === 'bn'
+              ? 'উপসর্গ, চিকিৎসা পদ্ধতি ও সাধারণ প্রশ্নোত্তর জানতে আপনার প্রয়োজনীয় বিভাগ নির্বাচন করুন।'
+              : 'Explore symptoms, treatment pathways, and clinical FAQs across our three core medical specialties in Dhaka.'}
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {categoryPillars.map((cat) => (
+              <a
+                key={cat.view}
+                href={ROUTE_PATHS[cat.view]}
+                onClick={(e) => { e.preventDefault(); setView(cat.view); }}
+                className="p-6 rounded-3xl bg-slate-50 border border-slate-100 hover:border-pink-200 hover:bg-white hover:shadow-lg transition-all group block"
+              >
+                <h3 className="text-xl font-bold text-slate-900 group-hover:text-pink-600 mb-2 flex items-center justify-between">
+                  <span>{cat.title}</span>
+                  <ChevronRight size={20} className="text-pink-500 shrink-0" aria-hidden="true" />
+                </h3>
+                <p className="text-slate-600 text-sm leading-relaxed">{cat.subtitle}</p>
+              </a>
+            ))}
           </div>
         </div>
       </div>
@@ -599,54 +820,180 @@ const AboutView = ({ lang }: { lang: 'bn' | 'en' }) => {
   );
 };
 
-const ServicesView = ({ lang, setView }: { lang: 'bn' | 'en', setView: (v: View) => void }) => {
+const ServiceDetailView = ({
+  lang,
+  serviceView,
+  setView,
+}: {
+  lang: Lang;
+  serviceView: ServiceSlugView;
+  setView: (v: Exclude<View, 'not-found'>) => void;
+}) => {
   const t = translations[lang];
-  const serviceList = [
-    { name: t.service1, desc: t.service1D },
-    { name: t.service2, desc: t.service2D },
-    { name: t.service3, desc: t.service3D },
-    { name: lang === 'bn' ? 'PCOS ও হরমোন সমস্যা' : 'PCOS & Hormonal Care', desc: lang === 'bn' ? 'হরমোনের ভারসাম্যহীনতা প্রতিকার।' : 'Treatment for hormonal imbalances.' },
-    { name: lang === 'bn' ? 'মাসিকজনিত সমস্যা' : 'Menstrual Disorders', desc: lang === 'bn' ? 'অনিয়মিত মাসিকের দীর্ঘমেয়াদী চিকিৎসা।' : 'Long-term care for menstrual irregularities.' },
-    { name: lang === 'bn' ? 'ল্যাপারোস্কোপিক সার্জারি' : 'Laparoscopic Surgery', desc: lang === 'bn' ? 'অত্যাধুনিক প্রযুক্তিতে রক্তপাতহীন অপারেশন।' : 'Minimally invasive keyhole surgery.' },
-  ];
+  const detail = SERVICE_PILLARS[lang][serviceView];
+  const credentials = VERIFIED_CREDENTIALS[lang];
+
   return (
     <section className="py-32 bg-slate-50 min-h-[70vh] animate-in fade-in duration-700">
-      <div className="container mx-auto px-4 md:px-8 text-center">
-        <div className="max-w-3xl mx-auto mb-16">
-          <h2 className="text-3xl md:text-5xl font-extrabold mb-6">{t.serviceTitle}</h2>
-          <p className="text-lg text-slate-500 font-medium">{t.serviceDesc}</p>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-          {serviceList.map((s, i) => (
-            <div key={i} className="bg-white p-12 rounded-[50px] shadow-sm border border-slate-100 transition-all hover:shadow-2xl hover:shadow-pink-100 hover:-translate-y-2 group text-left">
-              <div className="bg-pink-50 w-20 h-20 rounded-[28px] flex items-center justify-center text-pink-500 mb-8 group-hover:bg-pink-500 group-hover:text-white transition-all duration-500 transform group-hover:rotate-6">
-                <Stethoscope size={36} />
-              </div>
-              <h3 className="text-2xl font-bold mb-4 group-hover:text-pink-600 transition-colors">{s.name}</h3>
-              <p className="text-slate-500 mb-8 leading-relaxed font-medium">{s.desc}</p>
-              <div className="flex flex-col sm:flex-row gap-3">
-                <button 
-                  onClick={() => { setView('contact'); window.scrollTo(0, 0); }}
-                  className="flex-1 flex items-center justify-center bg-pink-500 text-white px-4 py-2.5 rounded-xl text-sm font-bold hover:bg-pink-600 transition-all shadow-md shadow-pink-100"
+      <div className="container mx-auto px-4 md:px-8 max-w-5xl">
+        <Breadcrumbs
+          items={[
+            { label: lang === 'bn' ? 'হোম' : 'Home', view: 'home' },
+            { label: t.navServices, view: 'services' },
+            { label: detail.badge, view: serviceView },
+          ]}
+          onNavigate={setView}
+        />
+
+        <article className="bg-white rounded-[40px] p-8 md:p-14 shadow-sm border border-slate-100">
+          <div className="inline-flex items-center px-4 py-1.5 rounded-full bg-pink-100 text-pink-700 text-xs md:text-sm font-bold mb-6">
+            {detail.badge}
+          </div>
+          <h1 className="text-3xl md:text-5xl font-extrabold text-slate-900 leading-tight mb-6">
+            {detail.h1}
+          </h1>
+          <p className="text-lg text-slate-600 leading-relaxed mb-10">{detail.intro}</p>
+
+          {/* Conditions & Symptoms */}
+          <div className="mb-12">
+            <h2 className="text-2xl md:text-3xl font-bold text-slate-900 mb-6">{detail.conditionsTitle}</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {detail.conditions.map((cond, idx) => (
+                <div key={idx} className="p-6 rounded-3xl bg-slate-50 border border-slate-100">
+                  <h3 className="text-xl font-bold text-slate-900 mb-2">{cond.name}</h3>
+                  <p className="text-slate-600 leading-relaxed text-sm md:text-base">{cond.summary}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Treatment Overview */}
+          <div className="mb-12 bg-medical-pastel p-8 rounded-3xl border border-pink-100">
+            <h2 className="text-2xl md:text-3xl font-bold text-slate-900 mb-4">{detail.treatmentTitle}</h2>
+            <p className="text-slate-700 leading-relaxed mb-6">{detail.treatmentOverview}</p>
+            <ul className="space-y-3">
+              {detail.treatmentPoints.map((pt, idx) => (
+                <li key={idx} className="flex items-start gap-3 text-slate-700 font-medium">
+                  <CheckCircle2 size={18} className="text-pink-600 mt-1 shrink-0" aria-hidden="true" />
+                  <span>{pt}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Medically Accurate FAQs */}
+          <div className="mb-12">
+            <h2 className="text-2xl md:text-3xl font-bold text-slate-900 mb-6">{detail.faqsTitle}</h2>
+            <div className="space-y-4">
+              {detail.faqs.map((faq, idx) => (
+                <div key={idx} className="p-6 rounded-3xl bg-slate-50 border border-slate-100">
+                  <h3 className="text-lg md:text-xl font-bold text-slate-900 mb-2">{faq.question}</h3>
+                  <p className="text-slate-600 leading-relaxed">{faq.answer}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* E-E-A-T Doctor Credentials & Medical Review */}
+          <div className="mb-12 p-6 md:p-8 rounded-3xl bg-slate-900 text-white">
+            <h2 className="text-xl md:text-2xl font-bold mb-3 flex items-center gap-2">
+              <ShieldCheck className="text-pink-400 shrink-0" size={24} aria-hidden="true" />
+              <span>{lang === 'bn' ? 'চিকিৎসক পরিচিতি ও মেডিকেল রিভিউ' : 'Doctor Qualifications & Medical Review'}</span>
+            </h2>
+            <p className="text-slate-300 text-sm md:text-base mb-4">
+              {lang === 'bn'
+                ? `মেডিকেল রিভিউ: ${t.doctorName} (${t.role}, ${t.workplace}) • সর্বশেষ হালনাগাদ: ${LAST_UPDATED_DATE}`
+                : `Medically reviewed by ${t.doctorName} (${t.role}, ${t.workplace}) • Last updated: ${LAST_UPDATED_DATE}`}
+            </p>
+            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-slate-200 mb-6">
+              {credentials.map((cred, idx) => (
+                <li key={idx} className="flex items-start gap-2">
+                  <CheckCircle2 size={16} className="text-pink-400 mt-0.5 shrink-0" aria-hidden="true" />
+                  <span>{cred}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="flex flex-col sm:flex-row gap-3">
+              <a
+                href={ROUTE_PATHS.contact}
+                onClick={(e) => { e.preventDefault(); setView('contact'); }}
+                className="bg-pink-500 text-white px-6 py-3 rounded-xl font-bold hover:bg-pink-600 transition-all text-center inline-flex items-center justify-center"
+              >
+                <Calendar size={18} className="mr-2" aria-hidden="true" /> {t.btnSerial}
+              </a>
+              <a
+                href="tel:01893245288"
+                className="bg-white/10 text-white px-6 py-3 rounded-xl font-bold hover:bg-white/20 transition-all text-center inline-flex items-center justify-center border border-white/10"
+              >
+                <Phone size={18} className="mr-2" aria-hidden="true" /> 01893-245288
+              </a>
+            </div>
+          </div>
+
+          {/* Credible References & Related Internal Services */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pt-6 border-t border-slate-100">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900 mb-3">
+                {lang === 'bn' ? 'সম্পর্কিত চিকিৎসাসেবা' : 'Related Medical Services'}
+              </h2>
+              <div className="flex flex-col gap-2">
+                {detail.relatedViews.map((rel) => (
+                  <a
+                    key={rel.view}
+                    href={ROUTE_PATHS[rel.view]}
+                    onClick={(e) => { e.preventDefault(); setView(rel.view); }}
+                    className="text-pink-600 font-semibold hover:underline inline-flex items-center gap-1"
+                  >
+                    <ChevronRight size={16} aria-hidden="true" />
+                    <span>{rel.label}</span>
+                  </a>
+                ))}
+                <a
+                  href={ROUTE_PATHS.services}
+                  onClick={(e) => { e.preventDefault(); setView('services'); }}
+                  className="text-slate-600 font-semibold hover:text-pink-600 inline-flex items-center gap-1"
                 >
-                  {t.serviceConsultLink}
-                </button>
-                <button 
-                  onClick={() => { setView('blog'); window.scrollTo(0, 0); }}
-                  className="flex-1 flex items-center justify-center bg-white border-2 border-slate-100 text-slate-600 px-4 py-2.5 rounded-xl text-sm font-bold hover:border-pink-200 hover:text-pink-600 transition-all"
+                  <ChevronRight size={16} aria-hidden="true" />
+                  <span>{t.viewAllServices}</span>
+                </a>
+                <a
+                  href={ROUTE_PATHS.blog}
+                  onClick={(e) => { e.preventDefault(); setView('blog'); }}
+                  className="text-slate-600 font-semibold hover:text-pink-600 inline-flex items-center gap-1"
                 >
-                  {t.serviceBlogLink}
-                </button>
+                  <ChevronRight size={16} aria-hidden="true" />
+                  <span>{t.navBlog}</span>
+                </a>
               </div>
             </div>
-          ))}
-        </div>
+            <div>
+              <h2 className="text-lg font-bold text-slate-900 mb-3">
+                {lang === 'bn' ? 'স্বাস্থ্য তথ্যসূত্র' : 'Medical References'}
+              </h2>
+              <ul className="space-y-2 text-sm">
+                {detail.references.map((ref, idx) => (
+                  <li key={idx}>
+                    <a
+                      href={ref.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-slate-600 hover:text-pink-600 inline-flex items-center gap-1.5 font-medium"
+                    >
+                      <ExternalLink size={14} aria-hidden="true" />
+                      <span>{ref.label}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </article>
       </div>
     </section>
   );
 };
 
-const ExperienceView = ({ lang }: { lang: 'bn' | 'en' }) => {
+const ExperienceView = ({ lang, setView }: { lang: Lang, setView: (v: Exclude<View, 'not-found'>) => void }) => {
   const t = translations[lang];
   const galleryImages = [
     "https://lh3.googleusercontent.com/d/1uOhC7RjJGReBA8G1w2jBJam912JuLEuP",
@@ -658,8 +1005,15 @@ const ExperienceView = ({ lang }: { lang: 'bn' | 'en' }) => {
     <section className="py-32 bg-white min-h-[70vh] animate-in fade-in duration-700">
       <div className="container mx-auto px-4 md:px-8">
         <div className="max-w-4xl mx-auto">
+          <Breadcrumbs
+            items={[
+              { label: lang === 'bn' ? 'হোম' : 'Home', view: 'home' },
+              { label: t.navExperience, view: 'experience' },
+            ]}
+            onNavigate={setView}
+          />
           <div className="text-center mb-16">
-            <h2 className="text-3xl md:text-5xl font-bold mb-4">{t.navExperience}</h2>
+            <h1 className="text-3xl md:text-5xl font-bold mb-4 text-slate-900">{t.navExperience}</h1>
             <p className="text-slate-500 font-medium">{lang === 'bn' ? 'দীর্ঘ পথচলায় অসংখ্য রোগীর আস্থার প্রতীক' : 'A symbol of trust across many years of service'}</p>
           </div>
           <div className="space-y-12 relative mb-24">
@@ -674,7 +1028,7 @@ const ExperienceView = ({ lang }: { lang: 'bn' | 'en' }) => {
                    {item.year}
                  </div>
                  <div className="flex-1 bg-slate-50 p-8 rounded-[32px] border border-slate-100 hover:bg-white hover:shadow-xl transition-all">
-                   <h3 className="text-2xl font-bold mb-2 text-slate-800">{item.title}</h3>
+                   <h2 className="text-2xl font-bold mb-2 text-slate-800">{item.title}</h2>
                    <p className="text-slate-600 text-lg font-medium">{item.org}</p>
                  </div>
               </div>
@@ -693,7 +1047,9 @@ const ExperienceView = ({ lang }: { lang: 'bn' | 'en' }) => {
                 <div key={i} className="group relative overflow-hidden rounded-[32px] shadow-lg hover:shadow-2xl transition-all duration-500 aspect-[4/5] bg-slate-100">
                   <img 
                     src={src} 
-                    alt={`Gallery ${i + 1}`} 
+                    alt={`${t.doctorName} — ${lang === 'bn' ? `চিকিৎসা ও একাডেমিক ফটো গ্যালারি ${i + 1}` : `Clinical and academic gallery ${i + 1}`}`}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
                     referrerPolicy="no-referrer"
                   />
@@ -702,13 +1058,30 @@ const ExperienceView = ({ lang }: { lang: 'bn' | 'en' }) => {
               ))}
             </div>
           </div>
+
+          <div className="mt-16 flex flex-wrap justify-center gap-4">
+            <a
+              href={ROUTE_PATHS.about}
+              onClick={(e) => { e.preventDefault(); setView('about'); }}
+              className="bg-slate-900 text-white px-6 py-3 rounded-xl font-bold hover:bg-pink-600 transition-all"
+            >
+              {t.navAbout}
+            </a>
+            <a
+              href={ROUTE_PATHS.contact}
+              onClick={(e) => { e.preventDefault(); setView('contact'); }}
+              className="bg-pink-500 text-white px-6 py-3 rounded-xl font-bold hover:bg-pink-600 transition-all"
+            >
+              {t.btnSerial}
+            </a>
+          </div>
         </div>
       </div>
     </section>
   );
 };
 
-const BlogView = ({ lang }: { lang: 'bn' | 'en' }) => {
+const BlogView = ({ lang, setView }: { lang: Lang, setView: (v: Exclude<View, 'not-found'>) => void }) => {
   const t = translations[lang];
   const journals = [
     { title: lang === 'bn' ? 'জার্নাল ১' : 'Journal 1', url: 'https://drive.google.com/file/d/1I3M26o_iyDW3MeoEPtbwq7xqP_D_ycJQ/view?usp=sharing' },
@@ -787,6 +1160,27 @@ const BlogView = ({ lang }: { lang: 'bn' | 'en' }) => {
   return (
     <section className="py-32 bg-white min-h-[70vh] animate-in fade-in duration-700">
       <div className="container mx-auto px-4 md:px-8">
+        <Breadcrumbs
+          items={[
+            { label: lang === 'bn' ? 'হোম' : 'Home', view: 'home' },
+            { label: t.navBlog, view: 'blog' },
+          ]}
+          onNavigate={setView}
+        />
+
+        <div className="mb-14">
+          <h1 className="text-3xl md:text-5xl font-bold text-slate-900 mb-4">
+            {lang === 'bn'
+              ? 'নারী স্বাস্থ্য ব্লগ, ভিডিও পরামর্শ ও মেডিকেল জার্নাল'
+              : "Women's Health Blog, Videos & Medical Journals"}
+          </h1>
+          <p className="text-sm md:text-base text-slate-500 font-medium">
+            {lang === 'bn'
+              ? `লেখক ও মেডিকেল রিভিউ: ${t.doctorName} (MBBS, MCPS, FCPS, FACS) • হালনাগাদ: ${LAST_UPDATED_DATE}`
+              : `Authored & medically reviewed by ${t.doctorName} (MBBS, MCPS, FCPS, FACS) • Last updated: ${LAST_UPDATED_DATE}`}
+          </p>
+        </div>
+
         {/* Journals Section */}
         <div className="mb-20">
           <div className="flex items-center space-x-4 mb-8">
@@ -804,12 +1198,12 @@ const BlogView = ({ lang }: { lang: 'bn' | 'en' }) => {
                 className="flex items-center p-6 bg-slate-50 rounded-3xl border border-slate-100 hover:border-pink-200 hover:bg-white hover:shadow-xl transition-all group"
               >
                 <div className="bg-pink-100 p-4 rounded-2xl text-pink-600 mr-6 group-hover:bg-pink-500 group-hover:text-white transition-colors">
-                  <BookOpen size={28} />
+                  <BookOpen size={28} aria-hidden="true" />
                 </div>
                 <div className="flex-1">
                   <h3 className="text-xl font-bold text-slate-800 mb-1">{j.title}</h3>
                   <p className="text-pink-500 font-bold text-sm flex items-center">
-                    {lang === 'bn' ? 'পিডিএফ দেখুন' : 'View PDF'} <ChevronRight size={16} className="ml-1" />
+                    {lang === 'bn' ? 'পিডিএফ দেখুন' : 'View PDF'} <ChevronRight size={16} className="ml-1" aria-hidden="true" />
                   </p>
                 </div>
               </a>
@@ -831,16 +1225,20 @@ const BlogView = ({ lang }: { lang: 'bn' | 'en' }) => {
             </div>
             <div className="flex space-x-2">
               <button 
+                type="button"
+                aria-label="Previous videos"
                 onClick={(e) => { e.stopPropagation(); setVideoIndex((prev) => (prev - 1 + YOUTUBE_VIDEOS.length) % YOUTUBE_VIDEOS.length); setIsPaused(true); }}
                 className="p-3 rounded-full bg-slate-100 hover:bg-pink-500 hover:text-white transition-all"
               >
-                <ChevronLeft size={24} />
+                <ChevronLeft size={24} aria-hidden="true" />
               </button>
               <button 
+                type="button"
+                aria-label="Next videos"
                 onClick={(e) => { e.stopPropagation(); setVideoIndex((prev) => (prev + 1) % YOUTUBE_VIDEOS.length); setIsPaused(true); }}
                 className="p-3 rounded-full bg-slate-100 hover:bg-pink-500 hover:text-white transition-all"
               >
-                <ChevronRight size={24} />
+                <ChevronRight size={24} aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -852,7 +1250,8 @@ const BlogView = ({ lang }: { lang: 'bn' | 'en' }) => {
                   width="100%" 
                   height="100%" 
                   src={`https://www.youtube.com/embed/${id}`}
-                  title="YouTube video player" 
+                  title={`${t.doctorName} women's health video advice ${idx + 1}`} 
+                  loading="lazy"
                   frameBorder="0" 
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
                   referrerPolicy="strict-origin-when-cross-origin" 
@@ -867,6 +1266,8 @@ const BlogView = ({ lang }: { lang: 'bn' | 'en' }) => {
             {YOUTUBE_VIDEOS.map((_, idx) => (
               <button 
                 key={idx}
+                type="button"
+                aria-label={`Select video slide ${idx + 1}`}
                 onClick={(e) => { e.stopPropagation(); setVideoIndex(idx); setIsPaused(true); }}
                 className={`h-2 rounded-full transition-all ${videoIndex === idx ? 'w-8 bg-pink-500' : 'w-2 bg-slate-200 hover:bg-pink-200'}`}
               />
@@ -885,13 +1286,19 @@ const BlogView = ({ lang }: { lang: 'bn' | 'en' }) => {
             rel="noopener noreferrer" 
             className="bg-slate-900 text-white px-8 py-4 rounded-2xl font-bold hover:bg-pink-600 transition-all flex items-center"
           >
-            {lang === 'bn' ? 'আরও দেখুন' : 'View More'} <ChevronRight className="ml-2" />
+            {lang === 'bn' ? 'আরও দেখুন' : 'View More'} <ChevronRight className="ml-2" aria-hidden="true" />
           </a>
         </div>
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4 md:gap-10">
           {paginatedPosts.map((post, i) => (
-            <div key={i} className="group cursor-pointer bg-white rounded-2xl md:rounded-[40px] overflow-hidden border border-slate-100 hover:shadow-2xl transition-all">
-              <img src={post.img} className="w-full aspect-square object-cover group-hover:scale-110 transition-transform duration-700" alt={post.title} />
+            <article key={i} className="group cursor-pointer bg-white rounded-2xl md:rounded-[40px] overflow-hidden border border-slate-100 hover:shadow-2xl transition-all">
+              <img
+                src={post.img}
+                loading="lazy"
+                decoding="async"
+                className="w-full aspect-square object-cover group-hover:scale-110 transition-transform duration-700"
+                alt={`${post.title} — ${t.doctorName}`}
+              />
               <div className="p-4 md:p-8">
                 <h3 className="text-sm md:text-2xl font-bold mb-2 md:mb-4 group-hover:text-pink-600 transition-colors line-clamp-2">{post.title}</h3>
                 <a 
@@ -900,10 +1307,10 @@ const BlogView = ({ lang }: { lang: 'bn' | 'en' }) => {
                   rel="noopener noreferrer"
                   className="font-black text-pink-500 flex items-center text-xs md:text-base"
                 >
-                  {lang === 'bn' ? 'বিস্তারিত' : 'Read More'} <ChevronRight size={16} className="md:w-5 md:h-5" />
+                  {lang === 'bn' ? 'বিস্তারিত' : 'Read More'} <ChevronRight size={16} className="md:w-5 md:h-5" aria-hidden="true" />
                 </a>
               </div>
-            </div>
+            </article>
           ))}
         </div>
 
@@ -911,11 +1318,13 @@ const BlogView = ({ lang }: { lang: 'bn' | 'en' }) => {
         {totalPages > 1 && (
           <div className="flex justify-center items-center mt-16 space-x-1 md:space-x-2">
             <button 
+              type="button"
+              aria-label="Previous blog page"
               onClick={() => handlePageChange(Math.max(1, currentPage - 1))}
               disabled={currentPage === 1}
               className={`p-2 md:p-3 rounded-xl border transition-all ${currentPage === 1 ? 'text-slate-300 border-slate-100 cursor-not-allowed' : 'text-slate-600 border-slate-200 hover:border-pink-500 hover:text-pink-500'}`}
             >
-              <ChevronLeft size={isMobile ? 18 : 20} />
+              <ChevronLeft size={isMobile ? 18 : 20} aria-hidden="true" />
             </button>
             
             {getPaginationRange().map((page, idx) => (
@@ -924,6 +1333,9 @@ const BlogView = ({ lang }: { lang: 'bn' | 'en' }) => {
               ) : (
                 <button 
                   key={page}
+                  type="button"
+                  aria-label={`Page ${page}`}
+                  aria-current={currentPage === page ? 'page' : undefined}
                   onClick={() => handlePageChange(page as number)}
                   className={`w-10 h-10 md:w-12 md:h-12 rounded-xl font-bold transition-all text-sm md:text-base ${currentPage === page ? 'bg-pink-500 text-white shadow-lg shadow-pink-200' : 'bg-white text-slate-600 border border-slate-200 hover:border-pink-500 hover:text-pink-500'}`}
                 >
@@ -933,20 +1345,47 @@ const BlogView = ({ lang }: { lang: 'bn' | 'en' }) => {
             ))}
 
             <button 
+              type="button"
+              aria-label="Next blog page"
               onClick={() => handlePageChange(Math.min(totalPages, currentPage + 1))}
               disabled={currentPage === totalPages}
               className={`p-2 md:p-3 rounded-xl border transition-all ${currentPage === totalPages ? 'text-slate-300 border-slate-100 cursor-not-allowed' : 'text-slate-600 border-slate-200 hover:border-pink-500 hover:text-pink-500'}`}
             >
-              <ChevronRight size={isMobile ? 18 : 20} />
+              <ChevronRight size={isMobile ? 18 : 20} aria-hidden="true" />
             </button>
           </div>
         )}
+
+        {/* Contextual Internal Links */}
+        <div className="mt-16 p-8 rounded-3xl bg-slate-50 border border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <p className="text-slate-700 font-semibold text-center sm:text-left">
+            {lang === 'bn'
+              ? 'ব্যক্তিগত পরামর্শ বা চেম্বার সিরিয়ালের জন্য আমাদের বিশেষায়িত সেবা ও যোগাযোগ পাতা দেখুন।'
+              : 'Looking for clinical consultation in Dhaka? Explore our gynecology, obstetrics, and laparoscopic services.'}
+          </p>
+          <div className="flex flex-wrap gap-3 shrink-0">
+            <a
+              href={ROUTE_PATHS.services}
+              onClick={(e) => { e.preventDefault(); setView('services'); }}
+              className="bg-white border border-slate-200 text-slate-700 px-5 py-2.5 rounded-xl font-bold hover:border-pink-300 hover:text-pink-600 transition-all"
+            >
+              {t.navServices}
+            </a>
+            <a
+              href={ROUTE_PATHS.contact}
+              onClick={(e) => { e.preventDefault(); setView('contact'); }}
+              className="bg-pink-500 text-white px-5 py-2.5 rounded-xl font-bold hover:bg-pink-600 transition-all"
+            >
+              {t.btnSerial}
+            </a>
+          </div>
+        </div>
       </div>
     </section>
   );
 };
 
-const ContactView = ({ lang }: { lang: 'bn' | 'en' }) => {
+const ContactView = ({ lang, setView }: { lang: Lang, setView: (v: Exclude<View, 'not-found'>) => void }) => {
   const t = translations[lang];
   const contacts = ["01893-245288", "09666787803"];
   const mapUrl = "https://maps.app.goo.gl/bg1i2jVrNLDveFrH9";
@@ -954,18 +1393,25 @@ const ContactView = ({ lang }: { lang: 'bn' | 'en' }) => {
   return (
     <section className="py-20 md:py-32 bg-medical-pastel min-h-[70vh] animate-in fade-in duration-700">
       <div className="container mx-auto px-4 md:px-8">
+        <Breadcrumbs
+          items={[
+            { label: lang === 'bn' ? 'হোম' : 'Home', view: 'home' },
+            { label: t.navContact, view: 'contact' },
+          ]}
+          onNavigate={setView}
+        />
         <div className="bg-slate-900 rounded-[40px] md:rounded-[60px] overflow-hidden shadow-2xl flex flex-col lg:flex-row border-[6px] md:border-[10px] border-white">
           {/* Left Side: Direct Contact */}
           <div className="lg:w-1/2 p-8 md:p-16 lg:p-20 text-white flex flex-col justify-center border-b lg:border-b-0 lg:border-r border-white/10">
             <div className="inline-flex items-center px-4 py-1 rounded-full bg-pink-500/20 text-pink-400 text-xs md:text-sm font-bold mb-6 w-fit mx-auto lg:mx-0">{t.contactSubtitle}</div>
-            <h2 className="text-2xl sm:text-3xl md:text-5xl font-black mb-8 md:mb-12 leading-tight text-center lg:text-left">{t.contactTitle}</h2>
+            <h1 className="text-2xl sm:text-3xl md:text-5xl font-black mb-8 md:mb-12 leading-tight text-center lg:text-left">{t.contactTitle}</h1>
             
             <div className="bg-white/5 border border-white/10 p-6 sm:p-10 rounded-[30px] md:rounded-[40px] hover:bg-white/10 transition-all duration-500 group transform hover:-translate-y-2">
               <div className="flex flex-col sm:flex-row items-center sm:items-start space-y-4 sm:space-y-0 sm:space-x-6 mb-6 text-center sm:text-left">
                 <div className="bg-pink-500 p-4 md:p-5 rounded-2xl md:rounded-3xl group-hover:rotate-12 transition-transform duration-500 shadow-lg shadow-pink-500/20">
-                  <Phone size={28} className="md:w-8 md:h-8" />
+                  <Phone size={28} className="md:w-8 md:h-8" aria-hidden="true" />
                 </div>
-                <h4 className="font-black text-xl md:text-2xl uppercase tracking-tighter text-pink-400 pt-1">{t.contactPhone}</h4>
+                <h2 className="font-black text-xl md:text-2xl uppercase tracking-tighter text-pink-400 pt-1">{t.contactPhone}</h2>
               </div>
               <div className="space-y-4 text-center sm:text-left">
                 {contacts.map(c => (
@@ -986,10 +1432,10 @@ const ContactView = ({ lang }: { lang: 'bn' | 'en' }) => {
             <div className="group p-6 md:p-8 bg-slate-50 rounded-[30px] md:rounded-[40px] border-2 border-transparent hover:border-pink-100 hover:bg-white hover:shadow-2xl transition-all duration-500 transform hover:-translate-y-1">
               <div className="flex flex-col sm:flex-row items-center sm:items-start space-y-4 sm:space-y-0 sm:space-x-6 text-center sm:text-left">
                 <div className="bg-pink-100 p-4 rounded-2xl text-pink-600 group-hover:bg-pink-500 group-hover:text-white transition-colors duration-500 shrink-0">
-                  <MapPin size={24} className="md:w-7 md:h-7" />
+                  <MapPin size={24} className="md:w-7 md:h-7" aria-hidden="true" />
                 </div>
                 <div>
-                  <h4 className="font-black text-lg md:text-xl mb-2 text-slate-900 uppercase tracking-tighter">{t.contactAddress}</h4>
+                  <h2 className="font-black text-lg md:text-xl mb-2 text-slate-900 uppercase tracking-tighter">{t.contactAddress}</h2>
                   <p className="text-slate-600 leading-relaxed text-sm md:text-lg font-medium">
                     {t.address.split('|').map((part, index) => (
                       <span key={index} className={`block ${index === 0 ? 'text-emerald-800 font-bold' : ''}`}>
@@ -1004,10 +1450,10 @@ const ContactView = ({ lang }: { lang: 'bn' | 'en' }) => {
             <div className="group p-6 md:p-8 bg-slate-50 rounded-[30px] md:rounded-[40px] border-2 border-transparent hover:border-pink-100 hover:bg-white hover:shadow-2xl transition-all duration-500 transform hover:-translate-y-1">
               <div className="flex flex-col sm:flex-row items-center sm:items-start space-y-4 sm:space-y-0 sm:space-x-6 text-center sm:text-left">
                 <div className="bg-indigo-100 p-4 rounded-2xl text-indigo-600 group-hover:bg-indigo-500 group-hover:text-white transition-colors duration-500 shrink-0">
-                  <Clock size={24} className="md:w-7 md:h-7" />
+                  <Clock size={24} className="md:w-7 md:h-7" aria-hidden="true" />
                 </div>
                 <div>
-                  <h4 className="font-black text-lg md:text-xl mb-2 text-slate-900 uppercase tracking-tighter">{t.contactTime}</h4>
+                  <h2 className="font-black text-lg md:text-xl mb-2 text-slate-900 uppercase tracking-tighter">{t.contactTime}</h2>
                   <p className="text-slate-600 leading-relaxed text-sm md:text-lg font-medium">
                     {t.visitingTime.split('|').map((part, index) => (
                       <span key={index} className="block">
@@ -1026,7 +1472,7 @@ const ContactView = ({ lang }: { lang: 'bn' | 'en' }) => {
                 rel="noopener noreferrer"
                 className="flex items-center justify-center bg-slate-900 text-white px-8 py-5 md:px-10 md:py-6 rounded-[25px] md:rounded-[30px] font-black shadow-2xl hover:bg-pink-600 transition-all w-full text-lg md:text-xl group"
               >
-                <MapPin size={22} className="mr-3 group-hover:animate-bounce" /> {lang === 'bn' ? 'গুগল ম্যাপে দেখুন' : 'View on Google Maps'}
+                <MapPin size={22} className="mr-3 group-hover:animate-bounce" aria-hidden="true" /> {lang === 'bn' ? 'গুগল ম্যাপে দেখুন' : 'View on Google Maps'}
               </a>
             </div>
           </div>
@@ -1036,12 +1482,11 @@ const ContactView = ({ lang }: { lang: 'bn' | 'en' }) => {
   );
 };
 
-const Footer = ({ lang, setView }: { lang: 'bn' | 'en', setView: (v: View) => void }) => {
+const Footer = ({ lang, setView }: { lang: Lang, setView: (v: Exclude<View, 'not-found'>) => void }) => {
   const t = translations[lang];
   
-  const handleNav = (v: View) => {
+  const handleNav = (v: Exclude<View, 'not-found'>) => {
     setView(v);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
@@ -1049,26 +1494,26 @@ const Footer = ({ lang, setView }: { lang: 'bn' | 'en', setView: (v: View) => vo
       <div className="container mx-auto px-4 md:px-8">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-16 mb-20">
           <div className="col-span-1 md:col-span-2 text-center md:text-left">
-            <button onClick={() => handleNav('home')} className="text-3xl font-black text-pink-500 mb-8 hover:text-white transition-colors text-left">{t.doctorName}</button>
+            <a href={ROUTE_PATHS.home} onClick={(e) => { e.preventDefault(); handleNav('home'); }} className="text-3xl font-black text-pink-500 mb-8 hover:text-white transition-colors text-left inline-block">{t.doctorName}</a>
             <p className="text-slate-400 max-w-md leading-relaxed mb-10 text-lg mx-auto md:mx-0">{t.footerText}</p>
             <div className="flex justify-center md:justify-start space-x-4">
-              <a href="https://www.facebook.com/CareForInfertileCouple" target="_blank" rel="noopener noreferrer" className="w-14 h-14 bg-white/5 border border-white/10 flex items-center justify-center rounded-2xl text-pink-500 hover:bg-pink-500 hover:text-white transition-all"><Facebook size={24} /></a>
-              <a href="https://www.youtube.com/@dr.nargissumi2735" target="_blank" rel="noopener noreferrer" className="w-14 h-14 bg-white/5 border border-white/10 flex items-center justify-center rounded-2xl text-pink-500 hover:bg-pink-500 hover:text-white transition-all"><Youtube size={24} /></a>
+              <a href="https://www.facebook.com/CareForInfertileCouple" target="_blank" rel="noopener noreferrer" aria-label="Facebook Page" className="w-14 h-14 bg-white/5 border border-white/10 flex items-center justify-center rounded-2xl text-pink-500 hover:bg-pink-500 hover:text-white transition-all"><Facebook size={24} aria-hidden="true" /></a>
+              <a href="https://www.youtube.com/@dr.nargissumi2735" target="_blank" rel="noopener noreferrer" aria-label="YouTube Channel" className="w-14 h-14 bg-white/5 border border-white/10 flex items-center justify-center rounded-2xl text-pink-500 hover:bg-pink-500 hover:text-white transition-all"><Youtube size={24} aria-hidden="true" /></a>
             </div>
           </div>
           <div className="text-center md:text-left">
-            <h4 className="font-black text-xl mb-8 uppercase tracking-widest">{lang === 'bn' ? 'দ্রুত লিঙ্ক' : 'Quick Links'}</h4>
+            <h2 className="font-black text-xl mb-8 uppercase tracking-widest">{lang === 'bn' ? 'দ্রুত লিঙ্ক' : 'Quick Links'}</h2>
             <ul className="space-y-4 text-slate-400 font-bold">
-              <li><button onClick={() => handleNav('about')} className="hover:text-pink-500 transition-colors text-center md:text-left w-full md:w-auto">{t.navAbout}</button></li>
-              <li><button onClick={() => handleNav('services')} className="hover:text-pink-500 transition-colors text-center md:text-left w-full md:w-auto">{t.navServices}</button></li>
-              <li><button onClick={() => handleNav('experience')} className="hover:text-pink-500 transition-colors text-center md:text-left w-full md:w-auto">{t.navExperience}</button></li>
-              <li><button onClick={() => handleNav('blog')} className="hover:text-pink-500 transition-colors text-center md:text-left w-full md:w-auto">{t.navBlog}</button></li>
+              <li><a href={ROUTE_PATHS.about} onClick={(e) => { e.preventDefault(); handleNav('about'); }} className="hover:text-pink-500 transition-colors block text-center md:text-left">{t.navAbout}</a></li>
+              <li><a href={ROUTE_PATHS.services} onClick={(e) => { e.preventDefault(); handleNav('services'); }} className="hover:text-pink-500 transition-colors block text-center md:text-left">{t.navServices}</a></li>
+              <li><a href={ROUTE_PATHS.experience} onClick={(e) => { e.preventDefault(); handleNav('experience'); }} className="hover:text-pink-500 transition-colors block text-center md:text-left">{t.navExperience}</a></li>
+              <li><a href={ROUTE_PATHS.blog} onClick={(e) => { e.preventDefault(); handleNav('blog'); }} className="hover:text-pink-500 transition-colors block text-center md:text-left">{t.navBlog}</a></li>
             </ul>
           </div>
           <div className="text-center md:text-left">
-            <h4 className="font-black text-xl mb-8 uppercase tracking-widest">{lang === 'bn' ? 'জরুরি' : 'Support'}</h4>
+            <h2 className="font-black text-xl mb-8 uppercase tracking-widest">{lang === 'bn' ? 'জরুরি' : 'Support'}</h2>
             <ul className="space-y-4 text-slate-400 font-bold">
-              <li><button onClick={() => handleNav('contact')} className="hover:text-pink-500 transition-colors text-center md:text-left w-full md:w-auto">{t.btnSerial}</button></li>
+              <li><a href={ROUTE_PATHS.contact} onClick={(e) => { e.preventDefault(); handleNav('contact'); }} className="hover:text-pink-500 transition-colors block text-center md:text-left">{t.btnSerial}</a></li>
               <li><a href="tel:01893245288" className="hover:text-pink-500 transition-colors block text-center md:text-left">{lang === 'bn' ? 'সরাসরি কল' : 'Call Directly'}</a></li>
               <li><a href="https://maps.app.goo.gl/bg1i2jVrNLDveFrH9" target="_blank" rel="noopener noreferrer" className="hover:text-pink-500 transition-colors block text-center md:text-left">{lang === 'bn' ? 'ম্যাপ লোকেশন' : 'Map Location'}</a></li>
             </ul>
@@ -1090,9 +1535,48 @@ const Footer = ({ lang, setView }: { lang: 'bn' | 'en', setView: (v: View) => vo
 };
 
 export default function App() {
-  const [lang, setLang] = useState<'bn' | 'en'>('bn');
-  const [currentView, setCurrentView] = useState<View>('home');
+  const [lang, setLang] = useState<Lang>('bn');
+  const [currentView, setCurrentView] = useState<View>(() => {
+    if (typeof window !== 'undefined') {
+      return pathToView(window.location.pathname);
+    }
+    return 'home';
+  });
   const [showScrollTop, setShowScrollTop] = useState(false);
+
+  const navigate = (v: Exclude<View, 'not-found'>) => {
+    setCurrentView(v);
+    const targetPath = ROUTE_PATHS[v];
+    if (typeof window !== 'undefined' && window.location.pathname !== targetPath) {
+      window.history.pushState({ view: v }, '', targetPath);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setCurrentView(pathToView(window.location.pathname));
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => {
+    let faqs;
+    if (
+      currentView === 'services-gynecology' ||
+      currentView === 'services-obstetrics' ||
+      currentView === 'services-laparoscopy'
+    ) {
+      faqs = SERVICE_PILLARS[lang][currentView].faqs;
+    }
+    syncDocumentHead(
+      currentView,
+      lang,
+      faqs,
+      currentView === 'blog' ? BLOG_POSTS : undefined
+    );
+  }, [currentView, lang]);
 
   useEffect(() => {
     const handleScroll = () => setShowScrollTop(window.scrollY > 400);
@@ -1106,84 +1590,100 @@ export default function App() {
       case 'home':
         return (
           <div className="space-y-0">
-            <Hero lang={lang} setView={setCurrentView} />
+            <Hero lang={lang} setView={navigate} />
             <Features lang={lang} />
             
             {/* About Overview */}
-            <div className="bg-white py-20">
+            <section className="bg-white py-20">
               <div className="container mx-auto px-4 md:px-8">
                 <div className="flex flex-col lg:flex-row items-center gap-12">
                   <div className="lg:w-1/2">
                     <h2 className="text-3xl md:text-5xl font-bold mb-6">{translations[lang].aboutTitle}</h2>
                     <p className="text-lg text-slate-600 mb-8 leading-relaxed line-clamp-3">{translations[lang].aboutPara1}</p>
-                    <button 
-                      onClick={() => { setCurrentView('about'); window.scrollTo(0, 0); }}
-                      className="bg-pink-500 text-white px-8 py-3 rounded-xl font-bold hover:bg-pink-600 transition-all flex items-center"
+                    <a 
+                      href={ROUTE_PATHS.about}
+                      onClick={(e) => { e.preventDefault(); navigate('about'); }}
+                      className="bg-pink-500 text-white px-8 py-3 rounded-xl font-bold hover:bg-pink-600 transition-all inline-flex items-center"
                     >
-                      {translations[lang].viewMore} <ChevronRight className="ml-2" />
-                    </button>
+                      {translations[lang].viewMore} <ChevronRight className="ml-2" aria-hidden="true" />
+                    </a>
                   </div>
                   <div className="lg:w-1/2 flex justify-center">
-                    <img src="https://lh3.googleusercontent.com/d/1gKla6msXcqiYFjEABIvK0S2ZpCVKvHmR" alt="About" className="rounded-3xl shadow-xl w-full max-w-sm aspect-[3/4] object-cover" />
+                    <img
+                      src="https://lh3.googleusercontent.com/d/1gKla6msXcqiYFjEABIvK0S2ZpCVKvHmR"
+                      alt={`${translations[lang].doctorName} — ${translations[lang].role}`}
+                      width={384}
+                      height={512}
+                      loading="lazy"
+                      decoding="async"
+                      className="rounded-3xl shadow-xl w-full max-w-sm aspect-[3/4] object-cover"
+                    />
                   </div>
                 </div>
               </div>
-            </div>
+            </section>
 
             {/* Services Overview */}
-            <div className="bg-slate-50 py-20">
+            <section className="bg-slate-50 py-20">
               <div className="container mx-auto px-4 md:px-8 text-center">
                 <h2 className="text-3xl md:text-5xl font-bold mb-12">{translations[lang].serviceTitle}</h2>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-12">
                   {[
-                    { name: translations[lang].service1, desc: translations[lang].service1D },
-                    { name: translations[lang].service2, desc: translations[lang].service2D },
-                    { name: translations[lang].service3, desc: translations[lang].service3D },
+                    { name: translations[lang].service1, desc: translations[lang].service1D, target: 'services-gynecology' as const },
+                    { name: translations[lang].service2, desc: translations[lang].service2D, target: 'services-gynecology' as const },
+                    { name: translations[lang].service3, desc: translations[lang].service3D, target: 'services-obstetrics' as const },
                   ].map((s, i) => (
-                    <div key={i} className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100 text-left">
+                    <a
+                      key={i}
+                      href={ROUTE_PATHS[s.target]}
+                      onClick={(e) => { e.preventDefault(); navigate(s.target); }}
+                      className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100 text-left hover:border-pink-200 hover:shadow-lg transition-all block"
+                    >
                       <div className="bg-pink-50 w-12 h-12 rounded-xl flex items-center justify-center text-pink-500 mb-6">
-                        <Stethoscope size={24} />
+                        <Stethoscope size={24} aria-hidden="true" />
                       </div>
                       <h3 className="text-xl font-bold mb-3">{s.name}</h3>
                       <p className="text-slate-500 mb-4 line-clamp-2">{s.desc}</p>
-                    </div>
+                    </a>
                   ))}
                 </div>
-                <button 
-                  onClick={() => { setCurrentView('services'); window.scrollTo(0, 0); }}
-                  className="bg-slate-900 text-white px-10 py-4 rounded-2xl font-bold hover:bg-pink-600 transition-all"
+                <a 
+                  href={ROUTE_PATHS.services}
+                  onClick={(e) => { e.preventDefault(); navigate('services'); }}
+                  className="inline-block bg-slate-900 text-white px-10 py-4 rounded-2xl font-bold hover:bg-pink-600 transition-all"
                 >
                   {translations[lang].viewAllServices}
-                </button>
+                </a>
               </div>
-            </div>
+            </section>
 
             {/* Experience Overview */}
-            <div className="bg-white py-20">
+            <section className="bg-white py-20">
               <div className="container mx-auto px-4 md:px-8">
                 <div className="max-w-4xl mx-auto text-center">
                   <h2 className="text-3xl md:text-5xl font-bold mb-12">{translations[lang].navExperience}</h2>
                   <div className="bg-slate-50 p-8 rounded-3xl border border-slate-100 mb-10 text-left">
                     <div className="flex items-center space-x-4 mb-4">
-                      <div className="bg-pink-100 p-3 rounded-xl text-pink-600"><Award size={24} /></div>
+                      <div className="bg-pink-100 p-3 rounded-xl text-pink-600"><Award size={24} aria-hidden="true" /></div>
                       <div>
                         <h3 className="text-xl font-bold">{translations[lang].role}</h3>
                         <p className="text-slate-500">{translations[lang].workplace}</p>
                       </div>
                     </div>
                   </div>
-                  <button 
-                    onClick={() => { setCurrentView('experience'); window.scrollTo(0, 0); }}
-                    className="text-pink-600 font-bold hover:underline flex items-center mx-auto"
+                  <a 
+                    href={ROUTE_PATHS.experience}
+                    onClick={(e) => { e.preventDefault(); navigate('experience'); }}
+                    className="text-pink-600 font-bold hover:underline inline-flex items-center mx-auto"
                   >
-                    {translations[lang].viewAllExperience} <ChevronRight className="ml-1" />
-                  </button>
+                    {translations[lang].viewAllExperience} <ChevronRight className="ml-1" aria-hidden="true" />
+                  </a>
                 </div>
               </div>
-            </div>
+            </section>
 
             {/* Blog Overview */}
-            <div className="bg-slate-50 py-20">
+            <section className="bg-slate-50 py-20">
               <div className="container mx-auto px-4 md:px-8">
                 <h2 className="text-3xl md:text-5xl font-bold mb-12 text-center">{translations[lang].navBlog}</h2>
                 
@@ -1196,7 +1696,8 @@ export default function App() {
                           width="100%" 
                           height="100%" 
                           src={`https://www.youtube.com/embed/${id}`}
-                          title="YouTube video player" 
+                          title={`${translations[lang].doctorName} health guidance video ${idx + 1}`}
+                          loading="lazy"
                           frameBorder="0" 
                           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
                           referrerPolicy="strict-origin-when-cross-origin" 
@@ -1210,8 +1711,14 @@ export default function App() {
 
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-8 mb-12">
                   {BLOG_POSTS.slice(0, 4).map((post, i) => (
-                    <div key={i} className="bg-white rounded-2xl md:rounded-3xl overflow-hidden flex flex-col shadow-sm border border-slate-100">
-                      <img src={post.img} className="w-full aspect-square object-cover" alt={post.title} />
+                    <article key={i} className="bg-white rounded-2xl md:rounded-3xl overflow-hidden flex flex-col shadow-sm border border-slate-100">
+                      <img
+                        src={post.img}
+                        loading="lazy"
+                        decoding="async"
+                        className="w-full aspect-square object-cover"
+                        alt={`${post.title} — ${translations[lang].doctorName}`}
+                      />
                       <div className="p-4 md:p-6 flex flex-col justify-center">
                         <h3 className="text-sm md:text-xl font-bold mb-2 md:mb-4 line-clamp-2">{post.title}</h3>
                         <a 
@@ -1220,86 +1727,122 @@ export default function App() {
                           rel="noopener noreferrer"
                           className="text-pink-500 font-bold flex items-center text-xs md:text-base"
                         >
-                          {translations[lang].viewDetails} <ChevronRight size={16} className="md:w-[18px] md:h-[18px]" />
+                          {translations[lang].viewDetails} <ChevronRight size={16} className="md:w-[18px] md:h-[18px]" aria-hidden="true" />
                         </a>
                       </div>
-                    </div>
+                    </article>
                   ))}
                 </div>
                 <div className="text-center">
-                  <button 
-                    onClick={() => { setCurrentView('blog'); window.scrollTo(0, 0); }}
+                  <a 
+                    href={ROUTE_PATHS.blog}
+                    onClick={(e) => { e.preventDefault(); navigate('blog'); }}
                     className="inline-block bg-slate-900 text-white px-10 py-4 rounded-2xl font-bold hover:bg-pink-600 transition-all"
                   >
                     {translations[lang].viewMore}
-                  </button>
+                  </a>
                 </div>
               </div>
-            </div>
+            </section>
 
             {/* Contact Overview */}
-            <div className="bg-white py-20">
+            <section className="bg-white py-20">
               <div className="container mx-auto px-4 md:px-8">
                 <div className="bg-slate-900 rounded-[40px] p-10 md:p-16 text-white text-center">
                   <h2 className="text-3xl md:text-5xl font-bold mb-6">{translations[lang].contactOverview}</h2>
                   <p className="text-slate-400 mb-10 text-lg max-w-2xl mx-auto">
-                    <span className="text-emerald-400 font-bold">{translations[lang].address.split(',')[0]}</span>,
-                    {translations[lang].address.split(',').slice(1).join(',')}
+                    <span className="text-emerald-400 font-bold">{translations[lang].address.split('|')[0].trim()}</span>,{' '}
+                    {translations[lang].address.split('|').slice(1).map((p) => p.trim()).join(' ')}
                   </p>
                   <div className="flex flex-col sm:flex-row justify-center gap-4">
-                    <button 
-                      onClick={() => { setCurrentView('contact'); window.scrollTo(0, 0); }}
+                    <a 
+                      href={ROUTE_PATHS.contact}
+                      onClick={(e) => { e.preventDefault(); navigate('contact'); }}
                       className="bg-pink-500 text-white px-10 py-4 rounded-2xl font-bold hover:bg-pink-600 transition-all"
                     >
                       {translations[lang].btnSerial}
-                    </button>
+                    </a>
                     <a href="tel:01893245288" className="bg-white/10 text-white px-10 py-4 rounded-2xl font-bold hover:bg-white/20 transition-all border border-white/10">
                       {lang === 'bn' ? 'সরাসরি কল করুন' : 'Call Now'}
                     </a>
                   </div>
                 </div>
               </div>
-            </div>
+            </section>
           </div>
         );
       case 'about':
-        return <AboutView lang={lang} />;
+        return <AboutView lang={lang} setView={navigate} />;
       case 'services':
-        return <ServicesView lang={lang} setView={setCurrentView} />;
+        return <ServicesView lang={lang} setView={navigate} />;
+      case 'services-gynecology':
+      case 'services-obstetrics':
+      case 'services-laparoscopy':
+        return <ServiceDetailView lang={lang} serviceView={currentView} setView={navigate} />;
       case 'experience':
-        return <ExperienceView lang={lang} />;
+        return <ExperienceView lang={lang} setView={navigate} />;
       case 'blog':
-        return <BlogView lang={lang} />;
+        return <BlogView lang={lang} setView={navigate} />;
       case 'contact':
-        return <ContactView lang={lang} />;
-      default:
-        return <Hero lang={lang} setView={setCurrentView} />;
+        return <ContactView lang={lang} setView={navigate} />;
+      case 'not-found':
+        return (
+          <section className="py-36 bg-medical-pastel min-h-[70vh] flex items-center">
+            <div className="container mx-auto px-4 md:px-8 text-center max-w-2xl">
+              <h1 className="text-3xl md:text-5xl font-extrabold text-slate-900 mb-4">
+                {lang === 'bn' ? 'পৃষ্ঠাটি পাওয়া যায়নি' : 'Page Not Found'}
+              </h1>
+              <p className="text-lg text-slate-600 mb-8">
+                {lang === 'bn'
+                  ? 'আপনি যে পৃষ্ঠাটি খুঁজছেন তা পাওয়া যায়নি। নিচের লিঙ্ক থেকে মূল পৃষ্ঠায় ফিরে যান।'
+                  : 'The page you requested could not be found. Please return to the main pages below.'}
+              </p>
+              <div className="flex flex-wrap justify-center gap-4">
+                <a
+                  href={ROUTE_PATHS.home}
+                  onClick={(e) => { e.preventDefault(); navigate('home'); }}
+                  className="bg-pink-500 text-white px-8 py-3 rounded-xl font-bold hover:bg-pink-600 transition-all"
+                >
+                  {lang === 'bn' ? 'হোমপেজ' : 'Back to Home'}
+                </a>
+                <a
+                  href={ROUTE_PATHS.contact}
+                  onClick={(e) => { e.preventDefault(); navigate('contact'); }}
+                  className="bg-white border border-slate-200 text-slate-700 px-8 py-3 rounded-xl font-bold hover:border-pink-300 hover:text-pink-600 transition-all"
+                >
+                  {translations[lang].btnSerial}
+                </a>
+              </div>
+            </div>
+          </section>
+        );
     }
   };
 
   return (
     <div className="min-h-screen bg-white selection:bg-pink-100 selection:text-pink-600 flex flex-col">
-      <Navbar lang={lang} setLang={setLang} currentView={currentView} setView={setCurrentView} />
+      <Navbar lang={lang} setLang={setLang} currentView={currentView} setView={navigate} />
       
       <main className="flex-grow">
         {renderView()}
       </main>
 
-      <Footer lang={lang} setView={setCurrentView} />
+      <Footer lang={lang} setView={navigate} />
       
       {/* Floating Action Buttons */}
       <div className="fixed bottom-6 right-6 z-50 flex flex-col space-y-4">
          {showScrollTop && (
            <button 
+             type="button"
              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} 
              className="bg-white text-pink-600 p-4 rounded-full shadow-2xl border border-slate-100 hover:bg-pink-600 hover:text-white transition-all"
              aria-label="Back to top"
            >
-             <ArrowUp size={24} />
+             <ArrowUp size={24} aria-hidden="true" />
            </button>
          )}
-         <a href="tel:01893245288" className="bg-pink-600 text-white p-5 rounded-full shadow-2xl hover:bg-slate-900 transition-all transform hover:scale-110 md:hidden">
-           <Phone size={28} />
+         <a href="tel:01893245288" aria-label="Call Dr. Nargis Sultana Sumi chamber" className="bg-pink-600 text-white p-5 rounded-full shadow-2xl hover:bg-slate-900 transition-all transform hover:scale-110 md:hidden">
+           <Phone size={28} aria-hidden="true" />
          </a>
       </div>
     </div>
